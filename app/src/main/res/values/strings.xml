@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gemini Shell</string>
+    <string name="loading">Memuat Gemini…</string>
+    <string name="load_error">Gemini tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.</string>
+    <string name="auth_error">Google mungkin tidak mengizinkan login melalui WebView. Coba buka Gemini di browser sistem.</string>
+    <string name="retry">Coba lagi</string>
+    <string name="open_browser">Buka Gemini di browser</string>
+</resources>

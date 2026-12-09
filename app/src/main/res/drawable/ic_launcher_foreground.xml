@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Four independent, softly curved rays: a familiar AI sparkle language,
+         but with a distinct petal geometry rather than Google's Gemini mark. -->
+    <path
+        android:fillColor="#B9C8FF"
+        android:pathData="M54,17 C59,30 62,39 54,47 C46,39 49,30 54,17 Z" />
+    <path
+        android:fillColor="#63DCCB"
+        android:pathData="M91,54 C78,59 69,62 61,54 C69,46 78,49 91,54 Z" />
+    <path
+        android:fillColor="#E9B8FF"
+        android:pathData="M54,91 C49,78 46,69 54,61 C62,69 59,78 54,91 Z" />
+    <path
+        android:fillColor="#F4C47E"
+        android:pathData="M17,54 C30,49 39,46 47,54 C39,62 30,59 17,54 Z" />
+    <path
+        android:fillColor="#F3F6FF"
+        android:pathData="M54,43 C60,48 60,60 54,65 C48,60 48,48 54,43 Z" />
+</vector>

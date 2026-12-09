@@ -11,9 +11,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
+import android.webkit.SslError
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -28,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import android.webkit.SslError
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
@@ -123,6 +124,13 @@ class MainActivity : Activity() {
             )
         )
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -164,9 +172,9 @@ class MainActivity : Activity() {
                 if (!request.isForMainFrame) return false
 
                 val uri = request.url
-                if (UrlPolicy.shouldStayInWebView(uri)) return false
+                if (UrlPolicy.shouldStayInWebView(uri.toString())) return false
 
-                if (UrlPolicy.isWebUrl(uri)) {
+                if (UrlPolicy.isWebUrl(uri.toString())) {
                     openExternal(uri)
                 }
                 return true

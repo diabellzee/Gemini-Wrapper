@@ -88,7 +88,11 @@ jobs:
 
       - name: Verify signed release APK
         if: ${{ steps.signing.outputs.configured == 'true' }}
-        run: apksigner verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+        run: |
+          set -euo pipefail
+          APKSIGNER="${ANDROID_HOME}/build-tools/36.0.0/apksigner"
+          test -x "${APKSIGNER}"
+          "${APKSIGNER}" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Confirm unsigned release APK
         if: ${{ steps.signing.outputs.configured != 'true' }}

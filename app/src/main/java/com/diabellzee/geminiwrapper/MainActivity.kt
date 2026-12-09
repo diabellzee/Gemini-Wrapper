@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var errorMessage: TextView
     private var webView: WebView? = null
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
+    private var activeMainFrameUrl: String? = null
     private var splashOverlay: SplashOverlay? = null
     private var splashIntroFinished = false
     private var splashPageReady = false
@@ -263,6 +264,7 @@ class MainActivity : ComponentActivity() {
                 url: String?,
                 favicon: android.graphics.Bitmap?
             ) {
+                activeMainFrameUrl = url
                 errorPanel.visibility = View.GONE
                 progress.visibility = View.VISIBLE
                 progress.progress = 0
@@ -306,8 +308,12 @@ class MainActivity : ComponentActivity() {
                 handler: SslErrorHandler,
                 error: SslError
             ) {
+                // Always reject invalid certificates. Only surface a full-page error
+                // when the failed URL belongs to the active top-level navigation.
                 handler.cancel()
-                showError(getString(R.string.load_error))
+                if (MainFrameErrorPolicy.isMainFrameUrl(error.url, activeMainFrameUrl)) {
+                    showError(getString(R.string.load_error))
+                }
             }
 
             override fun onSafeBrowsingHit(

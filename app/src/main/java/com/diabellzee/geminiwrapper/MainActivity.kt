@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -15,7 +16,6 @@ import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.SafeBrowsingResponse
 import android.webkit.SslErrorHandler
-import android.webkit.SslError
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
             override fun onShowFileChooser(
                 webView: WebView,
                 filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: FileChooserParams
+                fileChooserParams: WebChromeClient.FileChooserParams
             ): Boolean {
                 uploadCallback?.onReceiveValue(null)
                 uploadCallback = filePathCallback
@@ -282,7 +282,7 @@ class MainActivity : Activity() {
 
         view.setDownloadListener { url, _, _, _, _ ->
             val uri = runCatching { Uri.parse(url) }.getOrNull()
-            if (uri != null && UrlPolicy.isWebUrl(uri)) openExternal(uri)
+            if (uri != null && UrlPolicy.isWebUrl(uri.toString())) openExternal(uri)
         }
 
         root.addView(
@@ -321,7 +321,12 @@ class MainActivity : Activity() {
         if (requestCode != filePickerRequestCode) return
 
         val result = if (resultCode == RESULT_OK) {
-            data?.data?.let { arrayOf(it) }
+            val clip = data?.clipData
+            when {
+                clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                data?.data != null -> arrayOf(data.data!!)
+                else -> null
+            }
         } else {
             null
         }
@@ -337,10 +342,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         webView?.onResume()
+        webView?.resumeTimers()
     }
 
     override fun onPause() {
         webView?.onPause()
+        webView?.pauseTimers()
         CookieManager.getInstance().flush()
         super.onPause()
     }

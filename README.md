@@ -7,6 +7,8 @@ An independent Android WebView wrapper for the official Gemini website. It does 
 ## Design and security
 
 - Android System WebView loads `https://gemini.google.com/`; JavaScript and DOM storage are enabled because the site requires them.
+- The native app uses Android `DayNight`; WebView receives the matching `prefers-color-scheme` from the app theme. Algorithmic darkening is enabled only as a fallback for content without its own dark styles.
+- Unused favicon downloads are disabled when supported by the installed WebView provider.
 - WebView owns its cookies and web storage. The app never reads or exports session cookies.
 - HTTPS/TLS validation, Safe Browsing, no mixed content, no JavaScript bridge, and no cleartext traffic.
 - Top-level navigation is restricted to HTTPS Google-controlled hosts; other HTTP(S) links open externally.

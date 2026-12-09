@@ -8,6 +8,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -84,8 +85,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildShell() {
+        val surfaceColor = resolveThemeColor(android.R.attr.colorBackground, Color.WHITE)
         root = FrameLayout(this).apply {
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(surfaceColor)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -113,7 +115,7 @@ class MainActivity : ComponentActivity() {
 
         errorMessage = TextView(this).apply {
             textSize = 15f
-            setTextColor(Color.DKGRAY)
+            setTextColor(resolveThemeColor(android.R.attr.textColorPrimary, Color.DKGRAY))
             gravity = Gravity.CENTER
             setPadding(24, 16, 24, 16)
         }
@@ -168,7 +170,7 @@ class MainActivity : ComponentActivity() {
         val view = WebView(this)
         webView = view
 
-        view.setBackgroundColor(Color.WHITE)
+        view.setBackgroundColor(resolveThemeColor(android.R.attr.colorBackground, Color.WHITE))
         view.isVerticalScrollBarEnabled = false
         view.overScrollMode = View.OVER_SCROLL_NEVER
 
@@ -185,6 +187,14 @@ class MainActivity : ComponentActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 safeBrowsingEnabled = true
+            }
+            // The DayNight app theme controls prefers-color-scheme in WebView.
+            // Algorithmic darkening is only a fallback for pages without their own dark styles.
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(
+                    androidx.webkit.WebViewFeature.ALGORITHMIC_DARKENING
+                )
+            ) {
+                androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, true)
             }
             // Keep the stock WebView User-Agent. Never impersonate Chrome.
         }
@@ -264,6 +274,10 @@ class MainActivity : ComponentActivity() {
                 detail: android.webkit.RenderProcessGoneDetail
             ): Boolean {
                 if (webView !== view) return true
+                if (isFinishing || isDestroyed) {
+                    webView = null
+                    return true
+                }
 
                 val recoveryUrl = view.url
                     ?.takeIf(UrlPolicy::shouldStayInWebView)
@@ -325,6 +339,19 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+    }
+
+    private fun resolveThemeColor(attribute: Int, fallback: Int): Int {
+        val value = TypedValue()
+        return if (theme.resolveAttribute(attribute, value, true)) {
+            if (value.resourceId != 0) {
+                runCatching { getColor(value.resourceId) }.getOrDefault(value.data)
+            } else {
+                value.data
+            }
+        } else {
+            fallback
+        }
     }
 
     private fun showError(message: String) {

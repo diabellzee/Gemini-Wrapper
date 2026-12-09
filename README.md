@@ -10,14 +10,15 @@ An independent Android WebView wrapper for the official Gemini website. It does 
 - WebView owns its cookies and web storage. The app never reads or exports session cookies.
 - HTTPS/TLS validation, Safe Browsing, no mixed content, no JavaScript bridge, and no cleartext traffic.
 - Top-level navigation is restricted to HTTPS Google-controlled hosts; other HTTP(S) links open externally.
-- File upload is delegated to Android's system picker. Camera, microphone, and geolocation requests are denied.
+- File selection uses AndroidX Activity Result APIs and the system picker; camera, microphone, and geolocation requests are denied.
 - App backup and device-transfer extraction are disabled to avoid copying local session data.
 - No background service, analytics, Firebase, or unnecessary Android permissions.
 - WebView renderer termination cancels pending file selection and recreates the renderer.
+- Back navigation uses AndroidX `OnBackPressedDispatcher`, including modern system back integration.
 
 ## Build and test
 
-Requirements: JDK 17, Android SDK Platform 35, Build Tools 36.0.0, and Gradle 9.8.1.
+Requirements: JDK 17, Android SDK Platform 36, Build Tools 36.0.0, and Gradle 9.8.1.
 
 ```bash
 gradle --no-daemon :app:testDebugUnitTest :app:lint :app:assembleDebug :app:assembleRelease
@@ -51,10 +52,10 @@ Then run the workflow manually with **workflow_dispatch**. The signing key is de
 ## Compatibility
 
 - Minimum Android: Android 12 (API 31).
-- Compile/target SDK: 35.
+- Compile SDK: 36; target SDK: 35 (kept unchanged to avoid opting into new runtime behavior without device validation).
 - Requires Android System WebView (or a compatible WebView provider) and internet access.
 - Gemini availability, account eligibility, regional restrictions, and Google authentication policy are controlled by Google.
 
 ## Manual validation still required
 
-Test Google sign-in, session persistence after force-stop/reboot, image/file upload, external links, back navigation, network loss/recovery, and WebView renderer recovery on real Android 12+ devices before release.
+Test Google sign-in, session persistence after force-stop/reboot, image/file upload, external links, Back/predictive Back navigation, network loss/recovery, and WebView renderer recovery on real Android 12+ devices before release.

@@ -10,10 +10,11 @@ An independent Android WebView wrapper for the official Gemini website. It does 
 - WebView owns its cookies and web storage. The app never reads or exports session cookies.
 - HTTPS/TLS validation, Safe Browsing, no mixed content, no JavaScript bridge, and no cleartext traffic.
 - Top-level navigation is restricted to HTTPS Google-controlled hosts; other HTTP(S) links open externally.
-- File upload is delegated to Android's system picker. Camera, microphone, and geolocation requests are denied.
+- File selection uses AndroidX Activity Result APIs and the system picker; camera, microphone, and geolocation requests are denied.
 - App backup and device-transfer extraction are disabled to avoid copying local session data.
 - No background service, analytics, Firebase, or unnecessary Android permissions.
 - WebView renderer termination cancels pending file selection and recreates the renderer.
+- Back navigation uses AndroidX `OnBackPressedDispatcher`, including modern system back integration.
 
 ## Build and test
 
@@ -57,4 +58,4 @@ Then run the workflow manually with **workflow_dispatch**. The signing key is de
 
 ## Manual validation still required
 
-Test Google sign-in, session persistence after force-stop/reboot, image/file upload, external links, back navigation, network loss/recovery, and WebView renderer recovery on real Android 12+ devices before release.
+Test Google sign-in, session persistence after force-stop/reboot, image/file upload, external links, Back/predictive Back navigation, network loss/recovery, and WebView renderer recovery on real Android 12+ devices before release.

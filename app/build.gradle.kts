@@ -17,7 +17,7 @@ require(!hasAnyReleaseSigningValue || hasCompleteReleaseSigning) {
 
 android {
     namespace = "com.diabellzee.geminiwrapper"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.diabellzee.geminiwrapper"

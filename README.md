@@ -18,7 +18,7 @@ An independent Android WebView wrapper for the official Gemini website. It does 
 
 ## Build and test
 
-Requirements: JDK 17, Android SDK Platform 35, Build Tools 36.0.0, and Gradle 9.8.1.
+Requirements: JDK 17, Android SDK Platform 36, Build Tools 36.0.0, and Gradle 9.8.1.
 
 ```bash
 gradle --no-daemon :app:testDebugUnitTest :app:lint :app:assembleDebug :app:assembleRelease
@@ -52,7 +52,7 @@ Then run the workflow manually with **workflow_dispatch**. The signing key is de
 ## Compatibility
 
 - Minimum Android: Android 12 (API 31).
-- Compile/target SDK: 35.
+- Compile SDK: 36; target SDK: 35 (kept unchanged to avoid opting into new runtime behavior without device validation).
 - Requires Android System WebView (or a compatible WebView provider) and internet access.
 - Gemini availability, account eligibility, regional restrictions, and Google authentication policy are controlled by Google.
 

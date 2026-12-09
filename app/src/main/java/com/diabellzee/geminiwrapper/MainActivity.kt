@@ -1,7 +1,6 @@
 package com.diabellzee.geminiwrapper
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -30,8 +29,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var progress: ProgressBar
     private lateinit var errorPanel: LinearLayout
@@ -40,10 +42,40 @@ class MainActivity : Activity() {
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
 
     private val geminiUrl = "https://gemini.google.com/"
-    private val filePickerRequestCode = 7301
+
+    private val filePickerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val selectedUris = if (result.resultCode == RESULT_OK) {
+                val data = result.data
+                val clip = data?.clipData
+                when {
+                    clip != null && clip.itemCount > 0 ->
+                        Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                    data?.data != null -> arrayOf(data.data!!)
+                    else -> null
+                }
+            } else {
+                null
+            }
+
+            uploadCallback?.onReceiveValue(selectedUris)
+            uploadCallback = null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val current = webView
+                if (current?.canGoBack() == true) {
+                    current.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
+
         buildShell()
         createWebView()
 
@@ -265,13 +297,8 @@ class MainActivity : Activity() {
                 uploadCallback = filePathCallback
 
                 return try {
-                    val intent = fileChooserParams.createIntent()
-                    startActivityForResult(intent, filePickerRequestCode)
+                    filePickerLauncher.launch(fileChooserParams.createIntent())
                     true
-                } catch (_: ActivityNotFoundException) {
-                    uploadCallback?.onReceiveValue(null)
-                    uploadCallback = null
-                    false
                 } catch (_: Exception) {
                     uploadCallback?.onReceiveValue(null)
                     uploadCallback = null
@@ -320,25 +347,6 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Required for compatibility with the system document picker result.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != filePickerRequestCode) return
-
-        val result = if (resultCode == RESULT_OK) {
-            val clip = data?.clipData
-            when {
-                clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
-                data?.data != null -> arrayOf(data.data!!)
-                else -> null
-            }
-        } else {
-            null
-        }
-        uploadCallback?.onReceiveValue(result)
-        uploadCallback = null
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         webView?.saveState(outState)
         super.onSaveInstanceState(outState)
@@ -355,12 +363,6 @@ class MainActivity : Activity() {
         webView?.pauseTimers()
         CookieManager.getInstance().flush()
         super.onPause()
-    }
-
-    @Deprecated("Use system back navigation where available.")
-    override fun onBackPressed() {
-        val current = webView
-        if (current?.canGoBack() == true) current.goBack() else super.onBackPressed()
     }
 
     override fun onDestroy() {

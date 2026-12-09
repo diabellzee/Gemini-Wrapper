@@ -20,6 +20,7 @@ internal object MainFrameErrorPolicy {
         if (rawUrl.isNullOrBlank()) return null
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
+        if (scheme != "https") return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
         if (uri.isOpaque || uri.userInfo != null) return null
 

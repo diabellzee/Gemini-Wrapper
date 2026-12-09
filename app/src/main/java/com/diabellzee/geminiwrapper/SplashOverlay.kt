@@ -53,7 +53,7 @@ internal class SplashOverlay(context: Context) : FrameLayout(context) {
             row,
             LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(STAR_SIZE_DP * 3),
                 Gravity.CENTER
             )
         )

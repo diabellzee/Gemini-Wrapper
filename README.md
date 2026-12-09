@@ -43,3 +43,5 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 - Do not add cookie-export, token-scraping, certificate-bypass, or authentication-workaround code.
 
 This is an independent wrapper and is not affiliated with Google.
+
+CI actions are pinned to immutable commit SHAs and the workflow builds from the pull request head commit.

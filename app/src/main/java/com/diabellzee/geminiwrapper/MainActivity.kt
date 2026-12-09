@@ -8,6 +8,8 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -35,12 +37,24 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private const val SPLASH_MAX_WAIT_MS = 7_500L
+    }
+
     private lateinit var root: FrameLayout
     private lateinit var progress: ProgressBar
     private lateinit var errorPanel: LinearLayout
     private lateinit var errorMessage: TextView
     private var webView: WebView? = null
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
+    private var splashOverlay: SplashOverlay? = null
+    private var splashIntroFinished = false
+    private var splashPageReady = false
+    private val splashHandler = Handler(Looper.getMainLooper())
+    private val splashTimeout = Runnable {
+        splashPageReady = true
+        dismissSplashIfReady()
+    }
 
     private val geminiUrl = "https://gemini.google.com/"
 
@@ -78,6 +92,26 @@ class MainActivity : ComponentActivity() {
         })
 
         buildShell()
+        if (savedInstanceState == null) {
+            val overlay = SplashOverlay(this)
+            splashOverlay = overlay
+            root.addView(
+                overlay,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            overlay.start {
+                splashIntroFinished = true
+                dismissSplashIfReady()
+            }
+            splashHandler.postDelayed(splashTimeout, SPLASH_MAX_WAIT_MS)
+        } else {
+            // A restored WebView already has a visual state; do not replay the cold-start splash.
+            splashIntroFinished = true
+            splashPageReady = true
+        }
         createWebView()
 
         val restored = savedInstanceState?.let { webView?.restoreState(it) }
@@ -234,8 +268,17 @@ class MainActivity : ComponentActivity() {
                 progress.progress = 0
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                splashPageReady = true
+                splashHandler.removeCallbacks(splashTimeout)
+                dismissSplashIfReady()
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
+                splashPageReady = true
+                splashHandler.removeCallbacks(splashTimeout)
+                dismissSplashIfReady()
             }
 
             override fun onReceivedError(
@@ -348,6 +391,15 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun dismissSplashIfReady() {
+        if (!splashIntroFinished || !splashPageReady) return
+        splashHandler.removeCallbacks(splashTimeout)
+        val overlay = splashOverlay ?: return
+        overlay.dismiss {
+            if (splashOverlay === overlay) splashOverlay = null
+        }
+    }
+
     private fun resolveThemeColor(attribute: Int, fallback: Int): Int {
         val value = TypedValue()
         return if (theme.resolveAttribute(attribute, value, true)) {
@@ -362,6 +414,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showError(message: String) {
+        splashPageReady = true
+        splashHandler.removeCallbacks(splashTimeout)
+        dismissSplashIfReady()
         errorMessage.text = message
         errorPanel.visibility = View.VISIBLE
         progress.visibility = View.GONE
@@ -400,6 +455,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        splashHandler.removeCallbacks(splashTimeout)
+        splashOverlay?.cancel()
+        splashOverlay = null
         uploadCallback?.onReceiveValue(null)
         uploadCallback = null
 

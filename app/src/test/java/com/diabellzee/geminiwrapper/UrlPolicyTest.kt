@@ -11,6 +11,7 @@ class UrlPolicyTest {
         assertTrue(UrlPolicy.shouldStayInWebView("https://accounts.google.com/"))
         assertTrue(UrlPolicy.shouldStayInWebView("https://consent.google.com/"))
         assertTrue(UrlPolicy.shouldStayInWebView("https://www.gstatic.com/"))
+        assertTrue(UrlPolicy.shouldStayInWebView("https://lh3.googleusercontent.com/"))
     }
 
     @Test
@@ -20,12 +21,23 @@ class UrlPolicyTest {
         assertFalse(UrlPolicy.shouldStayInWebView("https://notgoogle.com/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https://example.com/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https://google.com.attacker.example/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https://google.com:8443/"))
     }
 
     @Test
-    fun recognizesOnlyHttpSchemesForExternalNavigation() {
+    fun rejectsCredentialsAndMalformedAuthorities() {
+        assertFalse(UrlPolicy.shouldStayInWebView("https://user:pass@gemini.google.com/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https://@gemini.google.com/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https:///gemini.google.com/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https://gemini.google.com:443:444/"))
+    }
+
+    @Test
+    fun recognizesOnlySafeHttpUrlsForExternalNavigation() {
         assertTrue(UrlPolicy.isWebUrl("https://example.com"))
         assertTrue(UrlPolicy.isWebUrl("http://example.com"))
+        assertFalse(UrlPolicy.isWebUrl("https://example.com:8443"))
+        assertFalse(UrlPolicy.isWebUrl("https://user@example.com"))
         assertFalse(UrlPolicy.isWebUrl("javascript:alert(1)"))
         assertFalse(UrlPolicy.isWebUrl("file:///etc/passwd"))
         assertFalse(UrlPolicy.isWebUrl("intent://example.com"))

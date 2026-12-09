@@ -18,6 +18,7 @@ internal object UrlPolicy {
     fun shouldStayInWebView(rawUrl: String): Boolean {
         val uri = parse(rawUrl) ?: return false
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!hasSafeAuthority(uri) || effectivePort(uri) != 443) return false
 
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         if (host == "gemini.google.com" || host == "google.com") return true
@@ -28,10 +29,26 @@ internal object UrlPolicy {
     }
 
     fun isWebUrl(rawUrl: String): Boolean {
-        val scheme = parse(rawUrl)?.scheme?.lowercase(Locale.ROOT)
-        return scheme == "https" || scheme == "http"
+        val uri = parse(rawUrl) ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        if (scheme != "https" && scheme != "http") return false
+        if (!hasSafeAuthority(uri)) return false
+        return effectivePort(uri) == if (scheme == "https") 443 else 80
+    }
+
+    private fun hasSafeAuthority(uri: URI): Boolean =
+        !uri.isOpaque &&
+            uri.rawAuthority != null &&
+            uri.userInfo == null &&
+            !uri.host.isNullOrBlank()
+
+    private fun effectivePort(uri: URI): Int = when {
+        uri.port != -1 -> uri.port
+        uri.scheme.equals("https", ignoreCase = true) -> 443
+        uri.scheme.equals("http", ignoreCase = true) -> 80
+        else -> -1
     }
 
     private fun parse(rawUrl: String): URI? =
-        runCatching { URI(rawUrl) }.getOrNull()
+        runCatching { URI(rawUrl.trim()) }.getOrNull()
 }

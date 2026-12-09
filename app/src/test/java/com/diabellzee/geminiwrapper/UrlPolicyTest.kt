@@ -12,6 +12,7 @@ class UrlPolicyTest {
         assertTrue(UrlPolicy.shouldStayInWebView("https://consent.google.com/"))
         assertTrue(UrlPolicy.shouldStayInWebView("https://www.gstatic.com/"))
         assertTrue(UrlPolicy.shouldStayInWebView("https://lh3.googleusercontent.com/"))
+        assertTrue(UrlPolicy.shouldStayInWebView("HTTPS://ACCOUNTS.GOOGLE.COM:443/"))
     }
 
     @Test
@@ -22,6 +23,7 @@ class UrlPolicyTest {
         assertFalse(UrlPolicy.shouldStayInWebView("https://example.com/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https://google.com.attacker.example/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https://google.com:8443/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https://gstatic.com.evil.test/"))
     }
 
     @Test
@@ -30,6 +32,7 @@ class UrlPolicyTest {
         assertFalse(UrlPolicy.shouldStayInWebView("https://@gemini.google.com/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https:///gemini.google.com/"))
         assertFalse(UrlPolicy.shouldStayInWebView("https://gemini.google.com:443:444/"))
+        assertFalse(UrlPolicy.shouldStayInWebView("https://gemini.google.com\\n/"))
     }
 
     @Test

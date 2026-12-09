@@ -48,9 +48,7 @@ class MainActivity : Activity() {
         createWebView()
 
         val restored = savedInstanceState?.let { webView?.restoreState(it) }
-        if (restored == null) {
-            webView?.loadUrl(geminiUrl)
-        }
+        if (restored == null) webView?.loadUrl(geminiUrl)
     }
 
     private fun buildShell() {
@@ -145,7 +143,6 @@ class MainActivity : Activity() {
         view.settings.apply {
             javaScriptEnabled = true // Required by Gemini Web.
             domStorageEnabled = true
-            databaseEnabled = false
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
@@ -174,13 +171,15 @@ class MainActivity : Activity() {
                 val uri = request.url
                 if (UrlPolicy.shouldStayInWebView(uri.toString())) return false
 
-                if (UrlPolicy.isWebUrl(uri.toString())) {
-                    openExternal(uri)
-                }
+                if (UrlPolicy.isWebUrl(uri.toString())) openExternal(uri)
                 return true
             }
 
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            override fun onPageStarted(
+                view: WebView,
+                url: String?,
+                favicon: android.graphics.Bitmap?
+            ) {
                 errorPanel.visibility = View.GONE
                 progress.visibility = View.VISIBLE
                 progress.progress = 0
@@ -195,9 +194,7 @@ class MainActivity : Activity() {
                 request: WebResourceRequest,
                 error: WebResourceError
             ) {
-                if (request.isForMainFrame) {
-                    showError(getString(R.string.load_error))
-                }
+                if (request.isForMainFrame) showError(getString(R.string.load_error))
             }
 
             override fun onReceivedHttpError(
@@ -234,13 +231,21 @@ class MainActivity : Activity() {
                 view: WebView,
                 detail: android.webkit.RenderProcessGoneDetail
             ): Boolean {
-                val oldView = webView
-                if (oldView != null) {
-                    root.removeView(oldView)
-                    oldView.destroy()
-                }
+                if (webView !== view) return true
+
+                val recoveryUrl = view.url
+                    ?.takeIf(UrlPolicy::shouldStayInWebView)
+                    ?: geminiUrl
+
+                uploadCallback?.onReceiveValue(null)
+                uploadCallback = null
+                root.removeView(view)
+                view.stopLoading()
+                view.destroy()
+                webView = null
+
                 createWebView()
-                webView?.loadUrl(geminiUrl)
+                webView?.loadUrl(recoveryUrl)
                 return true
             }
         }
@@ -355,11 +360,7 @@ class MainActivity : Activity() {
     @Deprecated("Use system back navigation where available.")
     override fun onBackPressed() {
         val current = webView
-        if (current?.canGoBack() == true) {
-            current.goBack()
-        } else {
-            super.onBackPressed()
-        }
+        if (current?.canGoBack() == true) current.goBack() else super.onBackPressed()
     }
 
     override fun onDestroy() {

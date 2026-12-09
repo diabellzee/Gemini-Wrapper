@@ -1,47 +1,60 @@
 # Gemini Shell
 
-A minimal Android wrapper for the official Gemini website. The app does not use the Gemini API, Google Sign-In SDK, Firebase, analytics, or a backend.
+An independent Android WebView wrapper for the official Gemini website. It does not use the Gemini API, Google Sign-In SDK, Firebase, analytics, or a backend. It is not affiliated with Google.
 
 > **Authentication compatibility is not guaranteed.** Google may reject sign-in from embedded WebViews (for example, with `disallowed_useragent`). This project does not spoof a browser identity, extract credentials/cookies, or bypass Google's controls. If embedded sign-in is rejected, use the system browser.
 
-## Design goals
+## Design and security
 
-- Small native Kotlin application; classic Android Views, no Compose.
-- Android System WebView renders `https://gemini.google.com/`.
-- WebView owns its own cookies and web storage. The app never reads or exports session cookies.
-- HTTPS only, strict TLS error handling, Safe Browsing, no mixed content, no JavaScript bridge.
-- Only Google-controlled HTTPS destinations remain inside the WebView; other web links open in the system browser.
+- Android System WebView loads `https://gemini.google.com/`; JavaScript and DOM storage are enabled because the site requires them.
+- WebView owns its cookies and web storage. The app never reads or exports session cookies.
+- HTTPS/TLS validation, Safe Browsing, no mixed content, no JavaScript bridge, and no cleartext traffic.
+- Top-level navigation is restricted to HTTPS Google-controlled hosts; other HTTP(S) links open externally.
+- File upload is delegated to Android's system picker. Camera, microphone, and geolocation requests are denied.
+- App backup and device-transfer extraction are disabled to avoid copying local session data.
 - No background service, analytics, Firebase, or unnecessary Android permissions.
-- File upload is delegated to Android's system picker. Camera/microphone/geolocation permissions are not granted by this first version.
+- WebView renderer termination cancels pending file selection and recreates the renderer.
 
-## Build
+## Build and test
 
-The GitHub Actions workflow builds a debug APK and uploads it as an artifact.
-
-Locally, install JDK 17, Android SDK Platform 35 and Build Tools 35.0.0, then use Gradle 8.9:
+Requirements: JDK 17, Android SDK Platform 35, Build Tools 35.0.0, and Gradle 8.9.
 
 ```bash
-gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+gradle --no-daemon :app:testDebugUnitTest :app:lint :app:assembleDebug :app:assembleRelease
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+Without signing configuration, Gradle intentionally emits `app-release-unsigned.apk`. CI labels that artifact as unsigned.
+
+## Configure signed release builds
+
+Never commit a keystore or put passwords in source control. Create and retain the release keystore securely, with an offline backup. For example:
+
+```bash
+keytool -genkeypair -v -keystore gemini-shell-release.jks \
+  -alias gemini-shell -keyalg RSA -keysize 4096 -validity 10000
+base64 -w 0 gemini-shell-release.jks > gemini-shell-release.jks.base64
+```
+
+Add these four **GitHub Actions repository secrets**:
+
+- `ANDROID_KEYSTORE_BASE64`: the one-line Base64 output
+- `ANDROID_KEY_ALIAS`: the alias (for the example, `gemini-shell`)
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password
+- `ANDROID_KEY_PASSWORD`: private-key password
+
+Then run the workflow manually with **workflow_dispatch**. The signing key is deliberately not made available to pull-request builds. CI verifies the signed APK and uploads it as `gemini-shell-release-signed`; if no key is configured, it clearly labels the output `gemini-shell-release-unsigned`.
+
+**Keep the keystore and passwords backed up.** Losing the signing key prevents future APK updates from being signed as the same app identity. Never share the keystore or passwords in chat or commit them to Git.
 
 ## Compatibility
 
-- Minimum Android version: **Android 12 (API 31)**.
+- Minimum Android: Android 12 (API 31).
 - Compile/target SDK: 35.
 - Requires Android System WebView (or a compatible WebView provider) and internet access.
 - Gemini availability, account eligibility, regional restrictions, and Google authentication policy are controlled by Google.
 
-## Security notes
+## Manual validation still required
 
-- App backup is disabled to reduce accidental transfer of local WebView session data.
-- TLS certificate errors are always cancelled; cleartext traffic is disabled.
-- The app does not change the WebView User-Agent.
-- Third-party cookies are disabled.
-- The app does not expose `addJavascriptInterface`.
-- Do not add cookie-export, token-scraping, certificate-bypass, or authentication-workaround code.
-
-This is an independent wrapper and is not affiliated with Google.
-
-CI actions are pinned to immutable commit SHAs and the workflow builds from the pull request head commit.
+Test Google sign-in, session persistence after force-stop/reboot, image/file upload, external links, back navigation, network loss/recovery, and WebView renderer recovery on real Android 12+ devices before release.

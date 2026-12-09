@@ -1,0 +1,367 @@
+package com.diabellzee.geminiwrapper
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.SafeBrowsingResponse
+import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import android.webkit.SslError
+
+class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
+    private lateinit var progress: ProgressBar
+    private lateinit var errorPanel: LinearLayout
+    private lateinit var errorMessage: TextView
+    private var webView: WebView? = null
+    private var uploadCallback: ValueCallback<Array<Uri>>? = null
+
+    private val geminiUrl = "https://gemini.google.com/"
+    private val filePickerRequestCode = 7301
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildShell()
+        createWebView()
+
+        val restored = savedInstanceState?.let { webView?.restoreState(it) }
+        if (restored == null) {
+            webView?.loadUrl(geminiUrl)
+        }
+    }
+
+    private fun buildShell() {
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        progress = ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            isIndeterminate = false
+            max = 100
+            visibility = View.GONE
+        }
+        val progressHeight = (3 * resources.displayMetrics.density).toInt()
+        root.addView(
+            progress,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                progressHeight,
+                Gravity.TOP
+            )
+        )
+
+        errorMessage = TextView(this).apply {
+            textSize = 15f
+            setTextColor(Color.DKGRAY)
+            gravity = Gravity.CENTER
+            setPadding(24, 16, 24, 16)
+        }
+
+        val retryButton = Button(this).apply {
+            text = getString(R.string.retry)
+            setOnClickListener {
+                errorPanel.visibility = View.GONE
+                webView?.reload()
+            }
+        }
+        val browserButton = Button(this).apply {
+            text = getString(R.string.open_browser)
+            setOnClickListener { openGeminiInBrowser() }
+        }
+
+        errorPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 24, 24, 24)
+            visibility = View.GONE
+            addView(
+                errorMessage,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+            addView(retryButton)
+            addView(browserButton)
+        }
+
+        root.addView(
+            errorPanel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        setContentView(root)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView() {
+        val view = WebView(this)
+        webView = view
+
+        view.setBackgroundColor(Color.WHITE)
+        view.isVerticalScrollBarEnabled = false
+        view.overScrollMode = View.OVER_SCROLL_NEVER
+
+        view.settings.apply {
+            javaScriptEnabled = true // Required by Gemini Web.
+            domStorageEnabled = true
+            databaseEnabled = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+            allowFileAccess = false
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            setGeolocationEnabled(false)
+            mediaPlaybackRequiresUserGesture = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                safeBrowsingEnabled = true
+            }
+            // Keep the stock WebView User-Agent. Never impersonate Chrome.
+        }
+
+        val cookies = CookieManager.getInstance()
+        cookies.setAcceptCookie(true)
+        cookies.setAcceptThirdPartyCookies(view, false)
+
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                webView: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                if (!request.isForMainFrame) return false
+
+                val uri = request.url
+                if (UrlPolicy.shouldStayInWebView(uri)) return false
+
+                if (UrlPolicy.isWebUrl(uri)) {
+                    openExternal(uri)
+                }
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                errorPanel.visibility = View.GONE
+                progress.visibility = View.VISIBLE
+                progress.progress = 0
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                progress.visibility = View.GONE
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    showError(getString(R.string.load_error))
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse
+            ) {
+                if (request.isForMainFrame &&
+                    (errorResponse.statusCode == 401 || errorResponse.statusCode == 403)
+                ) {
+                    showError(getString(R.string.auth_error))
+                }
+            }
+
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: SslErrorHandler,
+                error: SslError
+            ) {
+                handler.cancel()
+                showError(getString(R.string.load_error))
+            }
+
+            override fun onSafeBrowsingHit(
+                view: WebView,
+                request: WebResourceRequest,
+                threatType: Int,
+                callback: SafeBrowsingResponse
+            ) {
+                callback.backToSafety(true)
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                val oldView = webView
+                if (oldView != null) {
+                    root.removeView(oldView)
+                    oldView.destroy()
+                }
+                createWebView()
+                webView?.loadUrl(geminiUrl)
+                return true
+            }
+        }
+
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                progress.progress = newProgress
+                progress.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
+            ): Boolean {
+                uploadCallback?.onReceiveValue(null)
+                uploadCallback = filePathCallback
+
+                return try {
+                    val intent = fileChooserParams.createIntent()
+                    startActivityForResult(intent, filePickerRequestCode)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    uploadCallback?.onReceiveValue(null)
+                    uploadCallback = null
+                    false
+                } catch (_: Exception) {
+                    uploadCallback?.onReceiveValue(null)
+                    uploadCallback = null
+                    false
+                }
+            }
+
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                // No camera, microphone, or other WebView-origin permissions in v0.1.
+                request.deny()
+            }
+        }
+
+        view.setDownloadListener { url, _, _, _, _ ->
+            val uri = runCatching { Uri.parse(url) }.getOrNull()
+            if (uri != null && UrlPolicy.isWebUrl(uri)) openExternal(uri)
+        }
+
+        root.addView(
+            view,
+            0,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun showError(message: String) {
+        errorMessage.text = message
+        errorPanel.visibility = View.VISIBLE
+        progress.visibility = View.GONE
+    }
+
+    private fun openGeminiInBrowser() {
+        openExternal(Uri.parse(geminiUrl))
+    }
+
+    private fun openExternal(uri: Uri) {
+        if (!UrlPolicy.isWebUrl(uri)) return
+        val safeUri = uri.buildUpon().scheme("https").build()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, safeUri))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.load_error, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Required for compatibility with the system document picker result.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != filePickerRequestCode) return
+
+        val result = if (resultCode == RESULT_OK) {
+            data?.data?.let { arrayOf(it) }
+        } else {
+            null
+        }
+        uploadCallback?.onReceiveValue(result)
+        uploadCallback = null
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        webView?.saveState(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView?.onResume()
+    }
+
+    override fun onPause() {
+        webView?.onPause()
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    @Deprecated("Use system back navigation where available.")
+    override fun onBackPressed() {
+        val current = webView
+        if (current?.canGoBack() == true) {
+            current.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        uploadCallback?.onReceiveValue(null)
+        uploadCallback = null
+
+        webView?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.stopLoading()
+            view.loadUrl("about:blank")
+            view.webChromeClient = null
+            view.webViewClient = WebViewClient()
+            view.removeAllViews()
+            view.destroy()
+        }
+        webView = null
+        CookieManager.getInstance().flush()
+        super.onDestroy()
+    }
+}

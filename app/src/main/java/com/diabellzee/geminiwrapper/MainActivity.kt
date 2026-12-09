@@ -196,6 +196,13 @@ class MainActivity : ComponentActivity() {
             ) {
                 androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(this, true)
             }
+            // This wrapper has no tab strip or favicon UI; skip unnecessary favicon downloads.
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(
+                    androidx.webkit.WebViewFeature.DOWNLOAD_FAVICONS_ENABLED
+                )
+            ) {
+                androidx.webkit.WebSettingsCompat.setDownloadFaviconsEnabled(this, false)
+            }
             // Keep the stock WebView User-Agent. Never impersonate Chrome.
         }
 

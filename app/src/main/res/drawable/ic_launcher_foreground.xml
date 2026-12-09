@@ -8,8 +8,8 @@
     <group
         android:pivotX="256"
         android:pivotY="256"
-        android:scaleX="0.58"
-        android:scaleY="0.58">
+        android:scaleX="0.45"
+        android:scaleY="0.45">
         <group
             android:pivotX="12"
             android:pivotY="12"

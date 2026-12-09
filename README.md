@@ -28,7 +28,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Compatibility
 
-- Minimum Android version: 6.0 (API 23).
+- Minimum Android version: **Android 12 (API 31)**.
 - Compile/target SDK: 35.
 - Requires Android System WebView (or a compatible WebView provider) and internet access.
 - Gemini availability, account eligibility, regional restrictions, and Google authentication policy are controlled by Google.

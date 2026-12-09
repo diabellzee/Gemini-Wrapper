@@ -306,7 +306,7 @@ class MainActivity : Activity() {
     }
 
     private fun openExternal(uri: Uri) {
-        if (!UrlPolicy.isWebUrl(uri)) return
+        if (!UrlPolicy.isWebUrl(uri.toString())) return
         val safeUri = uri.buildUpon().scheme("https").build()
         try {
             startActivity(Intent(Intent.ACTION_VIEW, safeUri))

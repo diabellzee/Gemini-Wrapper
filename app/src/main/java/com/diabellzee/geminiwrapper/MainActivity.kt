@@ -374,7 +374,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showError(message: String) {
-        dismissSplashIfReady()
         errorMessage.text = message
         errorPanel.visibility = View.VISIBLE
         progress.visibility = View.GONE
@@ -410,26 +409,18 @@ class MainActivity : ComponentActivity() {
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
 
             mimeType?.trim()
-                ?.takeIf { it.matches(Regex("""[A-Za-z0-9!#    private fun openGeminiInBrowser() {
-        openExternal(Uri.parse(geminiUrl))
-    }
-
-^_.+-]+/[A-Za-z0-9!#    private fun openGeminiInBrowser() {
-        openExternal(Uri.parse(geminiUrl))
-    }
-
-^_.+-]+""")) }
-                ?.let(request::setMimeType)
+                ?.takeIf { it.matches(Regex("""[A-Za-z0-9!#\\$&^_.+-]+/[A-Za-z0-9!#\\$&^_.+-]+""")) }
+                ?.let { request.setMimeType(it) }
 
             CookieManager.getInstance().getCookie(rawUrl)
-                ?.takeIf(String::isNotBlank)
+                ?.takeIf { it.isNotBlank() }
                 ?.let { request.addRequestHeader("Cookie", it) }
 
-            (userAgent?.takeIf(String::isNotBlank) ?: webView?.settings?.userAgentString)
+            (userAgent?.takeIf { it.isNotBlank() } ?: webView?.settings?.userAgentString)
                 ?.let { request.addRequestHeader("User-Agent", it) }
 
             webView?.url
-                ?.takeIf(DownloadPolicy::isSecureDownloadUrl)
+                ?.takeIf { DownloadPolicy.isSecureDownloadUrl(it) }
                 ?.let { request.addRequestHeader("Referer", it) }
 
             manager.enqueue(request)

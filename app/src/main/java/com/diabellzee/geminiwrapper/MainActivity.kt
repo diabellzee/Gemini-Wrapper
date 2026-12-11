@@ -1,6 +1,7 @@
 package com.diabellzee.geminiwrapper
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -8,8 +9,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.os.Environment
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -23,6 +23,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.URLUtil
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -32,15 +33,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 
 class MainActivity : ComponentActivity() {
-    companion object {
-        private const val SPLASH_MAX_WAIT_MS = 7_500L
-    }
-
     private lateinit var root: FrameLayout
     private lateinit var progress: ProgressBar
     private lateinit var errorPanel: LinearLayout
@@ -48,13 +46,8 @@ class MainActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
     private var activeMainFrameUrl: String? = null
-    private var splashOverlay: SplashOverlay? = null
-    private var splashIntroFinished = false
-    private var splashPageReady = false
-    private val splashHandler = Handler(Looper.getMainLooper())
-    private val splashTimeout = Runnable {
-        splashPageReady = true
-        dismissSplashIfReady()
+    private val cookieFlushExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "GeminiCookieFlush").apply { isDaemon = true }
     }
 
     private val geminiUrl = "https://gemini.google.com/"
@@ -93,26 +86,6 @@ class MainActivity : ComponentActivity() {
         })
 
         buildShell()
-        if (savedInstanceState == null) {
-            val overlay = SplashOverlay(this)
-            splashOverlay = overlay
-            root.addView(
-                overlay,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-            overlay.start {
-                splashIntroFinished = true
-                dismissSplashIfReady()
-            }
-            splashHandler.postDelayed(splashTimeout, SPLASH_MAX_WAIT_MS)
-        } else {
-            // A restored WebView already has a visual state; do not replay the cold-start splash.
-            splashIntroFinished = true
-            splashPageReady = true
-        }
         createWebView()
 
         val restored = savedInstanceState?.let { webView?.restoreState(it) }
@@ -270,17 +243,8 @@ class MainActivity : ComponentActivity() {
                 progress.progress = 0
             }
 
-            override fun onPageCommitVisible(view: WebView, url: String?) {
-                splashPageReady = true
-                splashHandler.removeCallbacks(splashTimeout)
-                dismissSplashIfReady()
-            }
-
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.visibility = View.GONE
-                splashPageReady = true
-                splashHandler.removeCallbacks(splashTimeout)
-                dismissSplashIfReady()
             }
 
             override fun onReceivedError(
@@ -382,9 +346,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        view.setDownloadListener { url, _, _, _, _ ->
-            val uri = runCatching { Uri.parse(url) }.getOrNull()
-            if (uri != null && UrlPolicy.isWebUrl(uri.toString())) openExternal(uri)
+        view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            enqueueDownload(url, userAgent, contentDisposition, mimeType)
         }
 
         root.addView(
@@ -395,15 +358,6 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-    }
-
-    private fun dismissSplashIfReady() {
-        if (!splashIntroFinished || !splashPageReady) return
-        splashHandler.removeCallbacks(splashTimeout)
-        val overlay = splashOverlay ?: return
-        overlay.dismiss {
-            if (splashOverlay === overlay) splashOverlay = null
-        }
     }
 
     private fun resolveThemeColor(attribute: Int, fallback: Int): Int {
@@ -420,12 +374,66 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showError(message: String) {
-        splashPageReady = true
-        splashHandler.removeCallbacks(splashTimeout)
-        dismissSplashIfReady()
         errorMessage.text = message
         errorPanel.visibility = View.VISIBLE
         progress.visibility = View.GONE
+    }
+
+    private fun enqueueDownload(
+        rawUrl: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        if (!DownloadPolicy.isSecureDownloadUrl(rawUrl)) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val fileName = DownloadPolicy.sanitizeFileName(
+            URLUtil.guessFileName(rawUrl, contentDisposition, mimeType)
+        )
+        val manager = getSystemService(DOWNLOAD_SERVICE) as? DownloadManager
+        if (manager == null) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        runCatching {
+            val request = DownloadManager.Request(Uri.parse(rawUrl))
+                .setTitle(fileName)
+                .setDescription(getString(R.string.download_queued))
+                .setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+
+            mimeType?.trim()
+                ?.takeIf { it.matches(Regex("""[A-Za-z0-9!#!#\\$&^_.+-^_.+-]+/[A-Za-z0-9!#\\$&^_.+-]+""")) }
+                ?.let { request.setMimeType(it) }
+
+            CookieManager.getInstance().getCookie(rawUrl)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { request.addRequestHeader("Cookie", it) }
+
+            (userAgent?.takeIf { it.isNotBlank() } ?: webView?.settings?.userAgentString)
+                ?.let { request.addRequestHeader("User-Agent", it) }
+
+            webView?.url
+                ?.takeIf { DownloadPolicy.isSecureDownloadUrl(it) }
+                ?.let { request.addRequestHeader("Referer", it) }
+
+            manager.enqueue(request)
+            Toast.makeText(this, R.string.download_queued, Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun flushCookiesAsync() {
+        runCatching {
+            cookieFlushExecutor.execute { CookieManager.getInstance().flush() }
+        }
     }
 
     private fun openGeminiInBrowser() {
@@ -456,28 +464,25 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         webView?.onPause()
         webView?.pauseTimers()
-        CookieManager.getInstance().flush()
+        flushCookiesAsync()
         super.onPause()
     }
 
     override fun onDestroy() {
-        splashHandler.removeCallbacks(splashTimeout)
-        splashOverlay?.cancel()
-        splashOverlay = null
         uploadCallback?.onReceiveValue(null)
         uploadCallback = null
 
         webView?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
             view.stopLoading()
-            view.loadUrl("about:blank")
             view.webChromeClient = null
             view.webViewClient = WebViewClient()
             view.removeAllViews()
             view.destroy()
         }
         webView = null
-        CookieManager.getInstance().flush()
+        flushCookiesAsync()
+        cookieFlushExecutor.shutdown()
         super.onDestroy()
     }
 }

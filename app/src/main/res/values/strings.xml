@@ -6,4 +6,6 @@
     <string name="auth_error">Google mungkin tidak mengizinkan login melalui WebView. Coba buka Gemini di browser sistem.</string>
     <string name="retry">Coba lagi</string>
     <string name="open_browser">Buka Gemini di browser</string>
+    <string name="download_queued">Download dimulai. Periksa notifikasi untuk progresnya.</string>
+    <string name="download_failed">Download tidak dapat dimulai. Coba lagi.</string>
 </resources>

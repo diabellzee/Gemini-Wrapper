@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
 
             mimeType?.trim()
-                ?.takeIf { it.matches(Regex("""[A-Za-z0-9!#\\$&^_.+-]+/[A-Za-z0-9!#\\$&^_.+-]+""")) }
+                ?.takeIf { it.matches(Regex("""[A-Za-z0-9!#!#\\$&^_.+-^_.+-]+/[A-Za-z0-9!#\\$&^_.+-]+""")) }
                 ?.let { request.setMimeType(it) }
 
             CookieManager.getInstance().getCookie(rawUrl)
